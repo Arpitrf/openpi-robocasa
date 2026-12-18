@@ -1326,10 +1326,50 @@ _CONFIGS = [
         batch_size=8,
         num_workers=2,
         project_name="semantic-corrections",
-        assets_base_dir="/mnt/hdd1/sa53925/openpi-robocasa/assets",
+        assets_base_dir="/home/arpit/test_projects/semantic_corrections/openpi/assets",
         # hdd1 has only 47GiB free (the existing 20k runs fill it) and this run needs ~56GiB --
         # same reasoning as pi0_robocasa_coffeesetupmug_olaf_lora's hdd4 placement above.
-        checkpoint_base_dir="/mnt/hdd4/sa53925/openpi-robocasa/checkpoints",
+        checkpoint_base_dir="/home/arpit/test_projects/semantic_corrections/openpi/checkpoints",
+    ),
+    TrainConfig(
+        # LoRA finetune of pi0_robocasa_pretrain_human300 on the pooled dagger-round-1 + -round-2
+        # HITL data (20 demos total), trained on robin_cluster at
+        # /mnt/hdd1/sa53925/openpi-robocasa/checkpoints/pi0_robocasa_coffeesetupmug_limitexp_dagger2_hitl_lora/dagger2_20260915_131136.
+        # Same recipe as pi0_robocasa_coffeesetupmug_limitexp_dagger1_hitl_lora above. This entry
+        # exists only so serve_policy.py can resolve norm stats locally: the checkpoint's baked-in
+        # assets dir is named "hitl_coffeesetupmug_limitexp_dagger1and2_all20" (the repo_id used at
+        # train time on the cluster), and asset_id defaults to repo_id, so repo_id must match here
+        # or norm-stats loading fails -- the dagger1 config's repo_id ("..._dagger1_all10") won't
+        # resolve against this checkpoint's assets.
+        name="pi0_robocasa_coffeesetupmug_limitexp_dagger2_hitl_lora",
+        model=pi0.Pi0Config(
+            max_token_len=96,
+            paligemma_variant="gemma_2b_lora",
+            action_expert_variant="gemma_300m_lora",
+        ),
+        data=LeRobotRobocasaHitlDataConfig(
+            repo_id="hitl_coffeesetupmug_limitexp_dagger1and2_all20",
+            base_config=DataConfig(prompt_from_task=True),
+        ),
+        weight_loader=weight_loaders.CheckpointWeightLoader(_ROBOCASA_PRETRAIN_HUMAN300_PARAMS),
+        freeze_filter=pi0.Pi0Config(
+            paligemma_variant="gemma_2b_lora", action_expert_variant="gemma_300m_lora"
+        ).get_freeze_filter(),
+        ema_decay=None,
+        lr_schedule=_optimizer.CosineDecaySchedule(
+            warmup_steps=800,
+            peak_lr=2.5e-5,
+            decay_steps=20_000,
+            decay_lr=2.5e-6,
+        ),
+        num_train_steps=20_000,
+        save_interval=2_500,
+        keep_period=2_500,
+        batch_size=8,
+        num_workers=2,
+        project_name="semantic-corrections",
+        assets_base_dir="/home/arpit/test_projects/semantic_corrections/openpi/assets",
+        checkpoint_base_dir="/home/arpit/test_projects/semantic_corrections/openpi/checkpoints",
     ),
     TrainConfig(
         # LoRA finetune of pi0_robocasa_pretrain_human300 on 7 pooled HITL StartElectricKettle
